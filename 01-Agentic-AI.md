@@ -1,74 +1,155 @@
-# Agentic AI Engineering: A Difficult Technical Challenge
+# Agentic AI Engineering: Two Difficult Production Challenges
 
-> **Study context:** Electronic Arts: multi-agent game QA investigation
->
-> **Evidence status:** Profile-aligned practice case; the exact failure and results have not been verified.
+**Project context:** Electronic Arts: game-build QA investigations
 
-## Behavioral question
+**Behavioral question:** What were the most difficult problems I dealt with when working with Agentic AI Engineering, why were they difficult, and what did I learn?
 
-What was the most difficult problem you faced when starting to work with Agentic AI Engineering, why was it difficult, and what did you learn?
+> **Evidence status:** These are research-backed production-style practice cases written in my voice. They are not verified incidents at the named employers. The research confirms the technical mechanisms, not my personal involvement. All sample numbers are synthetic or theoretical; replace them with measured evidence before making past-tense interview claims. Proposed fixes are not claims of implementation.
 
-## 1. Problem
+**My guiding principle:** Never confuse autonomy with reliability.
 
-Agents investigating different game builds produce conflicting conclusions. A log agent returns evidence from build A, while a reproduction agent queries the newer build B. The final agent combines both as if they describe one incident.
+---
 
-## 2. Why it was difficult
+## Production issue 1: Cross-build evidence contamination
 
-Each tool call can succeed independently, and each answer may look reasonable. The defect is in the coordination of state, evidence and build identity, not necessarily in the model. Repeated investigation can also create loops.
+### 1. What I would notice (problem and impact)
 
-## 3. Technical root cause
+The review package looks convincing, but the crash log belongs to build 104 and the reproduction result belongs to build 105. I would notice that QA cannot reproduce the conclusion using the build identified in the report.
 
-The shared investigation state does not enforce a fixed build ID and evidence provenance across agent handoffs.
+### 2. Why I would consider this difficult
 
-## 4. Step-by-step resolution
+Every agent can return a successful tool response and valid JSON. The failure only becomes visible when I compare evidence across agents. A newer build can change while an investigation is still running.
 
-1. Pin the investigation to a build ID and case ID before routing.
-2. Define typed shared state containing the build ID, evidence IDs, agent status and retry counters.
-3. Scope build API calls to the pinned build and validate tool responses against that ID.
-4. Use JSON Schema for output shape and explicit semantic checks for evidence consistency.
-5. Route conflicting or missing evidence to a bounded retry or human review; never auto-approve a release.
-6. Add regression cases for build changes, contradictory evidence and failed tools.
+### 3. Technical root cause to validate
 
-## 5. Metrics and verification
+The orchestrator passes a mutable latest-build reference instead of an immutable build ID. Agent handoffs validate JSON shape but not evidence lineage; parallel state updates can also merge incompatible evidence.
 
-Track: Cross-build evidence mismatch rate; duplicate tool-call rate; workflow completion rate; average steps; human escalation rate.
+### 4. Metrics I would investigate
 
-Record baseline and post-fix measurements from an actual test or verified project evidence. No numerical improvements are assumed.
+Cross-build mismatch rate = evidence items with wrong build ID / checked evidence items (e.g., 8/100 = 8%); invalid packages = packages with any mismatch / packages reviewed; escalation rate; duplicate tool calls per case. My regression gate is zero mixed-build packages, not zero escalations.
 
-## 6. Hands-on reproduction
+> **Measurement note:** Any numbers above are illustrative, not measured company outcomes. Capture the baseline and post-fix result using the same workload, time window and denominator.
 
-Create two mock build APIs returning conflicting crash details. Run an orchestrator without build validation, then add the validation and confirm mismatches are rejected.
+### 5. How I would navigate it step by step
 
-## 7. What I learned
+1. I would first quarantine affected review packages and keep release approval with QA.
+2. I would trace case ID, requested build ID, returned build ID and evidence ID through each tool span.
+3. I would replay a build switch between two mocked agent calls to prove the hypothesis.
+4. I would pin the build and case at intake, then require each tool call and returned artifact to carry those identifiers.
+5. I would merge evidence by immutable IDs, validate lineage separately from schema, and route mismatches to a bounded retry or human review.
+6. I would replay old and new builds concurrently, compare metrics, and roll out behind a feature flag.
 
-Autonomy requires control. Structured outputs alone do not guarantee that evidence belongs to the same investigation.
+### 6. Research and findings
 
-## 8. Professional growth
+**Research-backed mechanism:** [LangGraph graph API](https://langchain-ai.github.io/langgraph/concepts/low_level/) explains shared state and reducers for merging updates. My finding: a reducer can combine structurally valid records without proving they refer to the same build. This is a design reference, not proof that EA used LangGraph.
 
-I can apply state ownership, provenance, bounded execution and human oversight to any distributed or autonomous system.
+### 7. Hands-on reproduction and verification
 
-## 9. Handwritten summary
+Mock two build APIs, switch the latest alias after the first call and assert that no report mixes build IDs. Test parallel updates, missing IDs and duplicate evidence.
 
-- **Problem:** Agents investigating different game builds produce conflicting conclusions. A log agent returns evidence from build A, while a reproduction agent queries the newer build B. The final agent combines both as if they describe one incident.
-- **Why hard:** Each tool call can succeed independently, and each answer may look reasonable. The defect is in the coordination of state, evidence and build identity, not necessarily in the model. Repeated investigation can also create loops.
-- **Root cause:** The shared investigation state does not enforce a fixed build ID and evidence provenance across agent handoffs.
-- **Key lesson:** Autonomy requires control. Structured outputs alone do not guarantee that evidence belongs to the same investigation.
+**Acceptance criteria:** The failure is reproducible before the fix and the stated invariant holds after the fix. Compare the metrics above with the same workload; confirm no new errors or unacceptable regressions.
 
-## 10. Interview practice (30–60 seconds)
+### 8. What I would learn and how it improves me professionally
 
-In a practice scenario, the challenge is that agents investigating different game builds produce conflicting conclusions. A log agent returns evidence from build A, while a reproduction agent queries the newer build B. The final agent combines both as if they describe one incident. What makes it difficult is that each tool call can succeed independently, and each answer may look reasonable. The defect is in the coordination of state, evidence and build identity, not necessarily in the model. Repeated investigation can also create loops. The root cause is the shared investigation state does not enforce a fixed build ID and evidence provenance across agent handoffs. My approach would be to pin the investigation to a build ID and case ID before routing. Then I would add regression cases for build changes, contradictory evidence and failed tools. The main lesson is that autonomy requires control. Structured outputs alone do not guarantee that evidence belongs to the same investigation.
+I learned to treat provenance as a business invariant, not an optional field. This carries over to RAG citations and distributed services.
 
-## 11. Follow-up questions
+### 9. Handwritten summary
 
-- How do you stop an agent loop?
-- Why is schema validation insufficient?
-- How would you trace a wrong conclusion to a tool call?
+- **Problem:** Cross-build evidence contamination.
+- **Root cause:** The orchestrator passes a mutable latest-build reference instead of an immutable build ID. Agent handoffs validate JSON shape but not evidence lineage; parallel state updates can also merge incompatible evidence.
+- **Metric:** Cross-build mismatch rate = evidence items with wrong build ID / checked evidence items (e.g., 8/100 = 8%)
+- **Lesson:** I learned to treat provenance as a business invariant, not an optional field. This carries over to RAG citations and distributed services.
 
-## Personal evidence to add before an interview
+### 10. My 30–60 second interview practice answer
 
-- Actual incident, scope and impact:
-- What I personally implemented versus team contributions:
-- Verified measurements or observed result:
-- What I would do differently today:
+> The tricky part for me would be that every agent looks healthy on its own. A log agent could read one build while another reads a newer build, and the final report combines them. I would trace the build and evidence IDs, reproduce the build change, and pin the investigation to one immutable build. Then I would enforce that ID at every tool boundary and send conflicts to QA. I would measure cross-build mismatches and invalid packages. The lesson is that structured output is not the same as valid evidence.
 
-Use first-person past-tense claims only for work actually performed. Keep hypothetical incidents and unmeasured outcomes labeled as such.
+### 11. Questions I should be ready to answer
+
+- Why is JSON Schema not enough?
+- What happens if the original build is unavailable?
+- How do I handle concurrent evidence updates?
+
+### Personal evidence to add
+
+- Actual incident and business impact:
+- What I personally implemented versus what my team owned:
+- Baseline / post-fix metrics and observation window:
+- Verified outcome and trade-offs:
+- What I would do differently:
+
+---
+
+## Production issue 2: Checkpoint replay creates duplicate QA tickets
+
+### 1. What I would notice (problem and impact)
+
+A workflow pauses for approval or loses its worker after a ticket is accepted. On resume, QA sees two tickets for one defect even though the workflow eventually reports success.
+
+### 2. Why I would consider this difficult
+
+A checkpoint protects graph state, not necessarily an external side effect. A timeout cannot tell me whether the ticket service committed the action before losing its response.
+
+### 3. Technical root cause to validate
+
+The write occurs before the durable workflow boundary and the retry replays it. A new request ID is generated on every attempt, so the ticket service cannot identify the duplicate.
+
+### 4. Metrics I would investigate
+
+Duplicate side-effect rate = extra accepted tickets / intended ticket writes (e.g., 6/100 = 6%); resume success rate; ambiguous writes awaiting reconciliation; time to recover. Target zero duplicate tickets in crash-injection tests.
+
+> **Measurement note:** Any numbers above are illustrative, not measured company outcomes. Capture the baseline and post-fix result using the same workload, time window and denominator.
+
+### 5. How I would navigate it step by step
+
+1. I would pause automatic ticket creation and reconcile duplicates without deleting evidence.
+2. I would correlate checkpoint IDs, case IDs, ticket IDs and attempts, especially around approval and timeout events.
+3. I would inject a failure immediately after the mock API commits but before the checkpoint saves.
+4. I would persist a stable action ID before issuing the write and use the same idempotency key on retry if supported.
+5. I would move writes behind approval and use a durable action ledger or outbox, reconciling ambiguous outcomes with the downstream system before retrying.
+6. I would test crashes before and after commit, duplicate resumes and concurrent workers, then canary the change.
+
+### 6. Research and findings
+
+**Research-backed mechanism:** [LangGraph interrupts](https://langchain-ai.github.io/langgraph/concepts/human_in_the_loop/) and [functional API](https://langchain-ai.github.io/langgraph/how-tos/use-functional-api/) describe replay and the need for idempotent side effects. My finding: durable execution is not an exactly-once guarantee for external actions.
+
+### 7. Hands-on reproduction and verification
+
+Use a fake ticket API that commits then raises a timeout; resume twice with the same action key. Assert one external ticket. If the provider cannot deduplicate or look up writes, stop and reconcile rather than claiming exactly-once delivery.
+
+**Acceptance criteria:** The failure is reproducible before the fix and the stated invariant holds after the fix. Compare the metrics above with the same workload; confirm no new errors or unacceptable regressions.
+
+### 8. What I would learn and how it improves me professionally
+
+I learned to separate reasoning from irreversible actions. Human approval, durable execution and idempotency solve different problems.
+
+### 9. Handwritten summary
+
+- **Problem:** Checkpoint replay creates duplicate QA tickets.
+- **Root cause:** The write occurs before the durable workflow boundary and the retry replays it. A new request ID is generated on every attempt, so the ticket service cannot identify the duplicate.
+- **Metric:** Duplicate side-effect rate = extra accepted tickets / intended ticket writes (e.g., 6/100 = 6%)
+- **Lesson:** I learned to separate reasoning from irreversible actions. Human approval, durable execution and idempotency solve different problems.
+
+### 10. My 30–60 second interview practice answer
+
+> I would investigate a case where resuming an agent workflow creates a duplicate QA ticket. The agent may have completed the external write, but the checkpoint never recorded it. I would reproduce that failure between the write and the checkpoint, then persist an action ID before the call and reuse it on retries. If the result is uncertain, I would reconcile it instead of blindly repeating the call. My main metric would be duplicate side effects. That taught me why reliable agent orchestration requires more than a checkpointer.
+
+### 11. Questions I should be ready to answer
+
+- Why is a checkpoint not a transaction with the ticket API?
+- Where should the idempotency key live?
+- What if the downstream service has no idempotency support?
+
+### Personal evidence to add
+
+- Actual incident and business impact:
+- What I personally implemented versus what my team owned:
+- Baseline / post-fix metrics and observation window:
+- Verified outcome and trade-offs:
+- What I would do differently:
+
+---
+
+## My overall takeaway
+
+Never confuse autonomy with reliability. I want to understand the failure mechanism, reproduce it, verify the fix with evidence, and carry the lesson into my next project.

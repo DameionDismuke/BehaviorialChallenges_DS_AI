@@ -1,85 +1,155 @@
-# Java: A Difficult Technical Challenge
+# Java: Two Difficult Production Challenges
 
-> **Study context:** Foundational software engineering: collections and object identity
->
-> **Evidence status:** Standalone practice case; no employment-specific incident is asserted.
+**Project context:** Foundational enterprise Java practice; no specific employer incident verified
 
-## Behavioral question
+**Behavioral question:** What were the most difficult problems I dealt with when working with Java, why were they difficult, and what did I learn?
 
-What was the most difficult problem you faced when starting to work with Java, why was it difficult, and what did you learn?
+> **Evidence status:** These are research-backed production-style practice cases written in my voice. They are not verified incidents at the named employers. The research confirms the technical mechanisms, not my personal involvement. All sample numbers are synthetic or theoretical; replace them with measured evidence before making past-tense interview claims. Proposed fixes are not claims of implementation.
 
-## 1. Problem
+**My guiding principle:** Understand the behavioral contracts behind the language.
 
-A User object is inserted into a HashMap as a key. Its ID is changed later, and lookup using the same object can unexpectedly return null.
+---
 
-## 2. Why it was difficult
+## Production issue 1: A mutable cache key makes entries effectively unreachable
 
-The code compiles, insertion succeeds, and the object remains in the map. The failure is silent and requires understanding the collection contract, not merely syntax.
+### 1. What I would notice (problem and impact)
 
-## 3. Technical root cause
+A session lookup returns null even though a cache inspection shows an entry for the same logical object. I would notice cache misses and repeated object creation after a user attribute changes.
 
-The key is mutable, and the modified field participates in equals() and hashCode(). The map may search a different hash bucket after the mutation.
+### 2. Why I would consider this difficult
 
-## 4. Step-by-step resolution
+The code compiles and there is no exception. The object is still in the map, but the lookup uses a hash/equality state different from the one used when it was inserted.
 
-1. Reproduce the problem with a minimal HashMap example.
-2. Inspect which fields contribute to equals() and hashCode().
-3. Check that equal objects always have equal hash codes.
-4. Use an immutable identifier as the key or an immutable value object.
-5. Avoid mutating key identity while an object is in a hash-based collection.
-6. Add unit tests for logical equality, lookup and identity stability.
+### 3. Technical root cause to validate
 
-## 5. Metrics and verification
+A mutable field contributes to equals and hashCode on a key inserted into a HashMap. Changing that field violates the collection's key stability expectation.
 
-Track: Lookup failures in mutation tests; equality/hash contract test pass rate; correctness across put/get/remove operations.
+### 4. Metrics I would investigate
 
-Record baseline and post-fix measurements from an actual test or verified project evidence. No numerical improvements are assumed.
+Unexpected cache miss rate; duplicate logical keys; cache entry growth; lookup p95. Example: 10/100 lookups miss after controlled key mutation = 10% in a test, not production.
 
-## Implementation example
+> **Measurement note:** Any numbers above are illustrative, not measured company outcomes. Capture the baseline and post-fix result using the same workload, time window and denominator.
 
-```java
-Map<User, String> users = new HashMap<>();
-users.put(user, "Active");
-user.setId(200); // If ID participates in hashCode/equals
-users.get(user); // May return null
-```
+### 5. How I would navigate it step by step
 
-Safer design: `Map<Integer, String>` keyed by an immutable ID, or an immutable key object. The example assumes a User implementation whose ID determines equality and hashing.
+1. I would inspect key insertion and lookup paths and temporarily bypass an unsafe cache if necessary.
+2. I would record the key's stable ID and hash before and after mutation without logging sensitive attributes.
+3. I would reproduce the miss with a minimal HashMap unit test.
+4. I would replace object keys with immutable value keys using stable identifiers, keeping mutable state in the value.
+5. I would audit equals/hashCode consistency and rebuild contaminated cache entries instead of trying to mutate keys back.
+6. I would test mutation, equality and repeated lookups, then monitor cache misses and memory after rollout.
 
-## 6. Hands-on reproduction
+### 6. Research and findings
 
-Create a User class with equals() and hashCode() based on its mutable ID. Insert it into a HashMap, mutate the ID and observe lookup behavior. Repeat using an immutable ID key.
+**Research-backed mechanism:** [Oracle Java Map contract](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Map.html) warns that changing equality-relevant fields while an object is a map key has unspecified behavior. My finding: this is a violated data-structure contract, not a random cache issue.
 
-## 7. What I learned
+### 7. Hands-on reproduction and verification
 
-Understand the behavioral contracts of the language and data structures. Immutability makes identity and state more predictable.
+Create a User key whose equals/hashCode depend on id; put it in a HashMap and change id. Demonstrate the failed lookup for the chosen implementation, then use an immutable ID key and verify access.
 
-## 8. Professional growth
+**Acceptance criteria:** The failure is reproducible before the fix and the stated invariant holds after the fix. Compare the metrics above with the same workload; confirm no new errors or unacceptable regressions.
 
-I can recognize subtle state bugs, design reliable domain models and reason about underlying runtime behavior.
+### 8. What I would learn and how it improves me professionally
 
-## 9. Handwritten summary
+I learned to understand object identity, value equality and immutability before choosing data structures.
 
-- **Problem:** A User object is inserted into a HashMap as a key. Its ID is changed later, and lookup using the same object can unexpectedly return null.
-- **Why hard:** The code compiles, insertion succeeds, and the object remains in the map. The failure is silent and requires understanding the collection contract, not merely syntax.
-- **Root cause:** The key is mutable, and the modified field participates in equals() and hashCode(). The map may search a different hash bucket after the mutation.
-- **Key lesson:** Understand the behavioral contracts of the language and data structures. Immutability makes identity and state more predictable.
+### 9. Handwritten summary
 
-## 10. Interview practice (30–60 seconds)
+- **Problem:** A mutable cache key makes entries effectively unreachable.
+- **Root cause:** A mutable field contributes to equals and hashCode on a key inserted into a HashMap. Changing that field violates the collection's key stability expectation.
+- **Metric:** Unexpected cache miss rate
+- **Lesson:** I learned to understand object identity, value equality and immutability before choosing data structures.
 
-In a practice scenario, the challenge is that a User object is inserted into a HashMap as a key. Its ID is changed later, and lookup using the same object can unexpectedly return null. What makes it difficult is that the code compiles, insertion succeeds, and the object remains in the map. The failure is silent and requires understanding the collection contract, not merely syntax. The root cause is the key is mutable, and the modified field participates in equals() and hashCode(). The map may search a different hash bucket after the mutation. My approach would be to reproduce the problem with a minimal HashMap example. Then I would add unit tests for logical equality, lookup and identity stability. The main lesson is that understand the behavioral contracts of the language and data structures. Immutability makes identity and state more predictable.
+### 10. My 30–60 second interview practice answer
 
-## 11. Follow-up questions
+> One Java problem I would study is a cache entry that is still present but cannot be retrieved. I would inspect how the key is created and notice that a field used in equals and hashCode changes after insertion. I would reproduce it with a small HashMap test, then use an immutable identifier as the key and keep mutable data in the value. I would measure unexpected misses and duplicate entries. The lesson is that the language's data structures depend on contracts that the developer has to respect.
 
-- What is the equals/hashCode contract?
-- Why can mutable keys be dangerous?
-- When would you use a record or immutable ID?
+### 11. Questions I should be ready to answer
 
-## Personal evidence to add before an interview
+- How do equals and hashCode relate?
+- Why does an immutable key help?
+- Would ConcurrentHashMap fix a mutable key?
 
-- Actual incident, scope and impact:
-- What I personally implemented versus team contributions:
-- Verified measurements or observed result:
-- What I would do differently today:
+### Personal evidence to add
 
-Use first-person past-tense claims only for work actually performed. Keep hypothetical incidents and unmeasured outcomes labeled as such.
+- Actual incident and business impact:
+- What I personally implemented versus what my team owned:
+- Baseline / post-fix metrics and observation window:
+- Verified outcome and trade-offs:
+- What I would do differently:
+
+---
+
+## Production issue 2: ThreadLocal request context survives into the next pooled request
+
+### 1. What I would notice (problem and impact)
+
+An application audit log occasionally associates a background request with the previous request's correlation or tenant context. I would notice that single-request tests pass and the problem appears only after worker reuse or exceptions.
+
+### 2. Why I would consider this difficult
+
+Each request appears to have isolated context, but the thread is reused across requests. The defect may only appear on an error path that skips cleanup.
+
+### 3. Technical root cause to validate
+
+A ThreadLocal is set per request but remove is not executed in a finally block. Pooled threads retain the prior value; relying on that value for authorization would make the impact more serious.
+
+### 4. Metrics I would investigate
+
+Context mismatch count / audited requests; requests missing explicit context; retained values on idle workers in tests; memory trend. Example: 3/100 fault-injected reused-worker requests inherit the prior correlation ID = 3%.
+
+> **Measurement note:** Any numbers above are illustrative, not measured company outcomes. Capture the baseline and post-fix result using the same workload, time window and denominator.
+
+### 5. How I would navigate it step by step
+
+1. I would stop trusting affected audit fields, contain any potential access issue and notify the appropriate owners.
+2. I would correlate worker thread ID, request ID and context lifecycle without logging credentials.
+3. I would force two requests onto a single-thread executor, make the first throw, then inspect the second.
+4. I would prefer explicit immutable request context; where ThreadLocal is required, set and remove or restore it in a finally block at the request boundary.
+5. I would ensure context propagation is explicit across async tasks and that authorization is independently enforced.
+6. I would test exceptions, nested contexts and worker reuse, then verify audit isolation and memory behavior.
+
+### 6. Research and findings
+
+**Research-backed mechanism:** [Oracle Thread-Local Variables](https://docs.oracle.com/en/java/javase/24/core/thread-local-variables.html) documents pooled-thread value leakage and potential retention. My finding: thread-local is not automatically request-local when threads are reused.
+
+### 7. Hands-on reproduction and verification
+
+Use Executors.newSingleThreadExecutor; set a ThreadLocal in task A and throw before cleanup. Task B should expose the stale value; repeat with try/finally and assert it is absent.
+
+**Acceptance criteria:** The failure is reproducible before the fix and the stated invariant holds after the fix. Compare the metrics above with the same workload; confirm no new errors or unacceptable regressions.
+
+### 8. What I would learn and how it improves me professionally
+
+I learned that state lifetime must match the business operation, not the lifetime of the worker thread.
+
+### 9. Handwritten summary
+
+- **Problem:** ThreadLocal request context survives into the next pooled request.
+- **Root cause:** A ThreadLocal is set per request but remove is not executed in a finally block. Pooled threads retain the prior value; relying on that value for authorization would make the impact more serious.
+- **Metric:** Context mismatch count / audited requests
+- **Lesson:** I learned that state lifetime must match the business operation, not the lifetime of the worker thread.
+
+### 10. My 30–60 second interview practice answer
+
+> I would investigate a Java service that occasionally attaches the wrong correlation ID to a request. I would check whether the same pool thread handled both requests and reproduce an exception that skips cleanup. ThreadLocal values belong to the thread, not the request. I would use explicit request context or guarantee cleanup in finally, then test worker reuse and failure paths. My metric would be cross-request context mismatches. That taught me to distinguish resource lifetime from business state lifetime.
+
+### 11. Questions I should be ready to answer
+
+- Why can a pooled thread retain values?
+- How does finally help?
+- How should async tasks receive context?
+
+### Personal evidence to add
+
+- Actual incident and business impact:
+- What I personally implemented versus what my team owned:
+- Baseline / post-fix metrics and observation window:
+- Verified outcome and trade-offs:
+- What I would do differently:
+
+---
+
+## My overall takeaway
+
+Understand the behavioral contracts behind the language. I want to understand the failure mechanism, reproduce it, verify the fix with evidence, and carry the lesson into my next project.
